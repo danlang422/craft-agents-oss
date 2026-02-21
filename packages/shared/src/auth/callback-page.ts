@@ -6,6 +6,21 @@
 
 import { CRAFT_LOGO_HTML } from '../branding.ts';
 
+/** Escape a string for safe interpolation into HTML content and attributes. */
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Validate that a deeplink URL uses an expected craftagents scheme. */
+function isValidDeeplinkUrl(url: string): boolean {
+  return /^craftagents\w*:\/\//i.test(url);
+}
+
 export type AppType = 'terminal' | 'electron';
 
 /**
@@ -21,18 +36,22 @@ export function generateCallbackPage(options: {
 }): string {
   const { title, isSuccess, errorDetail, deeplinkUrl } = options;
 
-  // Status message based on success/error
+  // Validate deeplink URL scheme before use
+  const safeDeeplinkUrl = deeplinkUrl && isValidDeeplinkUrl(deeplinkUrl) ? deeplinkUrl : undefined;
+
+  // Status message based on success/error — escape errorDetail to prevent XSS
   const statusMessage = isSuccess
     ? 'Authorization successful'
     : errorDetail
-      ? `Authorization failed: ${errorDetail}`
+      ? `Authorization failed: ${escapeHtml(errorDetail)}`
       : 'Authorization failed';
 
   // Generate deeplink redirect and auto-close for success
+  // Use JSON.stringify for safe embedding in JavaScript string context
   const autoCloseScript = isSuccess
     ? `
     setTimeout(() => {
-      ${deeplinkUrl ? `window.location.href = '${deeplinkUrl}';` : ''}
+      ${safeDeeplinkUrl ? `window.location.href = ${JSON.stringify(safeDeeplinkUrl)};` : ''}
       window.close();
     }, 1500);`
     : '';
@@ -43,7 +62,7 @@ export function generateCallbackPage(options: {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Craft - ${title}</title>
+  <title>Craft - ${escapeHtml(title)}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -175,7 +194,7 @@ export function generateCallbackPage(options: {
       <div class="status">${statusMessage}</div>
     </div>
     <div class="hint">${isSuccess ? 'You can now return to the application.' : 'Please close this window and try again.'}</div>
-    ${deeplinkUrl ? `<a href="${deeplinkUrl}" class="return-link">Craft Agents</a>` : ''}
+    ${safeDeeplinkUrl ? `<a href="${escapeHtml(safeDeeplinkUrl)}" class="return-link">Craft Agents</a>` : ''}
   </div>
   <script>${autoCloseScript}</script>
 </body>
