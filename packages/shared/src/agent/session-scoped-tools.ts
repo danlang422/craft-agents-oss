@@ -26,6 +26,7 @@ import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { getSessionPlansPath, getSessionDataPath, getSessionPath } from '../sessions/storage.ts';
 import { debug } from '../utils/debug.ts';
+import { filterSensitiveEnv } from '../utils/env-filter.ts';
 import { DOC_REFS } from '../docs/index.ts';
 import { createClaudeContext } from './claude-context.ts';
 import { basename, join, normalize, resolve } from 'node:path';
@@ -408,23 +409,7 @@ The user will see a secure input UI with appropriate fields based on the auth mo
 **IMPORTANT:** After calling this tool, execution will be paused for user input.`,
 };
 
-// ============================================================
-// Env Vars to Strip from Subprocess
-// ============================================================
-
-const BLOCKED_ENV_VARS = [
-  'ANTHROPIC_API_KEY',
-  'CLAUDE_CODE_OAUTH_TOKEN',
-  'AWS_ACCESS_KEY_ID',
-  'AWS_SECRET_ACCESS_KEY',
-  'AWS_SESSION_TOKEN',
-  'GITHUB_TOKEN',
-  'GH_TOKEN',
-  'OPENAI_API_KEY',
-  'GOOGLE_API_KEY',
-  'STRIPE_SECRET_KEY',
-  'NPM_TOKEN',
-];
+// Env filtering for subprocesses is handled by the shared filterSensitiveEnv() utility.
 
 // ============================================================
 // transform_data Handler
@@ -489,10 +474,7 @@ async function handleTransformData(
     const spawnArgs = [tempScript, ...resolvedInputs, resolvedOutput];
 
     // Strip sensitive env vars
-    const env = { ...process.env };
-    for (const key of BLOCKED_ENV_VARS) {
-      delete env[key];
-    }
+    const env = filterSensitiveEnv();
 
     // Spawn subprocess with manual timeout that escalates to SIGKILL.
     // We can't rely on spawn()'s built-in `timeout` option because it only sends

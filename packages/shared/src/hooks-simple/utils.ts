@@ -9,6 +9,7 @@ import type { BaseEventPayload } from './event-bus.ts';
 import type { HookEvent, HookMatcher, PromptReferences } from './types.ts';
 import { matchesCron } from './cron-matcher.ts';
 import { sanitizeForShell } from './security.ts';
+import { filterSensitiveEnv } from '../utils/env-filter.ts';
 
 // ============================================================================
 // String Utilities
@@ -128,14 +129,14 @@ export function matcherMatches(matcher: HookMatcher, event: HookEvent, data: Rec
 // ============================================================================
 
 /**
- * Get process.env as a clean Record<string, string> with undefined values filtered out.
- * Avoids the unsafe `process.env as Record<string, string>` cast that turns undefined
- * values into the string "undefined".
+ * Get process.env as a clean Record<string, string> with undefined values
+ * filtered out AND sensitive credentials (API keys, tokens, secrets) removed.
+ *
+ * Uses the shared `filterSensitiveEnv()` utility so that hooks, MCP servers,
+ * and session-scoped tools all apply consistent credential stripping.
  */
 export function cleanEnv(): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined)
-  );
+  return filterSensitiveEnv();
 }
 
 /**

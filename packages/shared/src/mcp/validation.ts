@@ -13,6 +13,7 @@ import { debug } from '../utils/debug.ts';
 import { getDefaultSummarizationModel } from '../config/models.ts';
 import { parseError, type AgentError } from '../agent/errors.ts';
 import { getLastApiError } from '../network-interceptor.ts';
+import { filterSensitiveEnv } from '../utils/env-filter.ts';
 
 export interface InvalidProperty {
   toolName: string;
@@ -446,12 +447,8 @@ export async function validateStdioMcpConnection(
 
       // Create stdio transport
       // Filter out undefined values from process.env
-      const processEnv: Record<string, string> = {};
-      for (const [key, value] of Object.entries(process.env)) {
-        if (value !== undefined) {
-          processEnv[key] = value;
-        }
-      }
+      const processEnv = filterSensitiveEnv();
+      
       const transport = new StdioClientTransport({
         command,
         args,
